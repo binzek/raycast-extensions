@@ -275,6 +275,16 @@ const extractBookmarksUrlRecursively = (folder: GoogleChromeBookmarkFolder): Goo
     }
   });
 
+// Chrome keeps bookmarks saved to the Google account in a separate file
+// (kAccountBookmarksFileName in components/bookmarks/common/bookmark_constants.cc).
+const BOOKMARK_FILES = ["Bookmarks", "AccountBookmarks"];
+
+const mergeBookmarkFiles = (files: GoogleChromeBookmarkFile[]): GoogleChromeBookmarkFile => ({
+  roots: Object.fromEntries(
+    files.flatMap((file, index) => Object.entries(file.roots).map(([key, folder]) => [`${key}-${index}`, folder])),
+  ) as GoogleChromeBookmarkFile["roots"],
+});
+
 //-------------
 // Components
 //-------------
@@ -287,15 +297,17 @@ function ListBookmarks(props: { profile: Profile; browser: BrowserConfig }) {
 
   useEffect(() => {
     async function listBookmarks() {
-      try {
-        const dir = props.profile.directory;
-        const path = join(homedir(), props.browser.dataPath, dir, "Bookmarks");
-        const bookmarkFileBuffer = await readFile(path);
-        const bookmarkFileText = bookmarkFileBuffer.toString("utf-8");
-        setBookmarkFile(JSON.parse(bookmarkFileText));
-      } catch (error) {
-        setError(Error("No bookmark found"));
-      }
+      const profilePath = join(homedir(), props.browser.dataPath, props.profile.directory);
+      const files = await Promise.all(
+        BOOKMARK_FILES.map((name) =>
+          readFile(join(profilePath, name), "utf-8")
+            .then((text) => JSON.parse(text) as GoogleChromeBookmarkFile)
+            .catch(() => undefined),
+        ),
+      );
+      const found = files.filter((file): file is GoogleChromeBookmarkFile => !!file?.roots);
+      if (found.length > 0) setBookmarkFile(mergeBookmarkFiles(found));
+      else setError(Error("No bookmark found"));
     }
 
     async function copyFromClipboard() {
