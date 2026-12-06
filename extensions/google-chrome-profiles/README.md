@@ -60,6 +60,15 @@ I highly recommend that you map the default Google Chrome profile shortcut (`⌘
 
 Pick **Brave Browser** or **Brave Origin** in the **Browser** preference. Profile discovery, bookmarks, Bring to Front and Move Current Tab all work the same way as with Chrome, because Brave ships Chrome's Profiles menu and AppleScript dictionary unchanged. The standalone Brave Origin app (`com.brave.Browser.origin`) keeps its own profiles under `~/Library/Application Support/BraveSoftware/Brave-Origin`.
 
+## Windows
+
+On Windows, the extension supports Google Chrome, Chrome Canary and Brave. Use `Ctrl` wherever this README says `⌘`.
+
+- **Bring to Front** finds the profile's open window, even across several profiles, and opens one if there's none.
+- **New Tab** brings the profile's window to the front and opens a tab in it.
+- **Delete Profile** requires quitting the browser first.
+- **Move Current Tab to Another Profile** is macOS-only for now: Chrome on Windows has no scripting interface to read the current tab.
+
 ## Settings
 
 If needed, set the URL for the new tab (default is `about:blank`) and your search engine in the extension setting (default is `google.com`).

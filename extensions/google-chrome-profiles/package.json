@@ -15,7 +15,8 @@
     "0xdhrv",
     "masamallow",
     "danlane",
-    "alexi.build"
+    "alexi.build",
+    "binzek"
   ],
   "license": "MIT",
   "commands": [
@@ -145,7 +146,7 @@
       "type": "checkbox",
       "required": false,
       "default": false,
-      "description": "Selecting a profile brings it to front immediately. Show Bookmarks moves to ⌘↵."
+      "description": "Selecting a profile brings it to front immediately. Show Bookmarks moves to ⌘↵ (Ctrl+Enter on Windows)."
     },
     {
       "name": "focusWithoutNewWindow",

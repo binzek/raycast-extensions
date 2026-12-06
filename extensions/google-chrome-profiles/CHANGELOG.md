@@ -1,5 +1,12 @@
 # Google Chrome Profiles Changelog
 
+## [Windows Support] - {PR_MERGE_DATE}
+
+- Support Windows: list profiles, browse bookmarks, bring a profile to the front, and open a new tab, new window or URL in a profile, with Google Chrome, Chrome Canary or Brave.
+- On Windows, use Ctrl in place of ⌘ for the extension's keyboard shortcuts.
+- Ask Raycast AI for the current profile on Windows. Move Current Tab is macOS-only for now.
+- Show bookmarks saved to the Google account (Chrome's `AccountBookmarks` file) alongside local bookmarks.
+
 ## [Ask AI Support and Profile Email Masking] - 2026-11-24
 
 - Use Raycast AI to list visible browser profiles, switch profiles, or open a web URL in a specific profile.
