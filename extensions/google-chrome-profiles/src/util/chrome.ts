@@ -2,6 +2,13 @@ import { spawn } from "child_process";
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
 import { BrowserConfig, Profile } from "./types";
 import { extractProfiles, profileLabels, readChromeLocalState } from "./profiles";
+import { isWindows } from "./platform";
+import { openProfileWindows, readCurrentProfileWindows } from "./chrome-windows";
+
+const windowsUnsupported = (feature: string) =>
+  new Error(
+    `${feature} isn't available on Windows yet: Chrome has no scripting interface there to read the current tab`,
+  );
 
 // A complete action stays in one detached child, so closing Raycast cannot
 // interrupt it between selecting a profile and opening or moving a tab.
@@ -177,7 +184,14 @@ export async function openGoogleChrome(
   browser: BrowserConfig,
 ): Promise<boolean> {
   try {
-    if (target.action === "newWindow") {
+    if (isWindows()) {
+      await openProfileWindows(
+        profile,
+        target,
+        browser,
+        !!getPreferenceValues<ExtensionPreferences>().focusWithoutNewWindow,
+      );
+    } else if (target.action === "newWindow") {
       await runDetachedCommand("/usr/bin/open", launchArguments(profile, target, browser));
     } else {
       const profiles = await loadProfiles(browser).catch(() => [profile]);
@@ -252,6 +266,7 @@ function openUrlScript(url: string) {
 }
 
 export async function readCurrentProfile(browser: BrowserConfig): Promise<Profile> {
+  if (isWindows()) return readCurrentProfileWindows(browser, await loadProfiles(browser));
   const app = appleScriptString(browser.appName);
   const label = await runChromeScript(`
     ${profileMenuScript(browser)}
@@ -272,6 +287,7 @@ export async function readCurrentProfile(browser: BrowserConfig): Promise<Profil
 export type SourceTab = { windowId: number; tabId: number; url: string; profile: Profile };
 
 export async function readCurrentTab(browser: BrowserConfig, profiles: Profile[]): Promise<SourceTab> {
+  if (isWindows()) throw windowsUnsupported("Moving the current tab");
   const output = await runChromeScript(
     `${profileMenuScript(browser)}
     if not (application ${appleScriptString(browser.appName)} is running) then error "Open a Chrome tab first"
@@ -310,6 +326,7 @@ export async function moveCurrentTab(
   browser: BrowserConfig,
   profiles: Profile[],
 ) {
+  if (isWindows()) throw windowsUnsupported("Moving the current tab");
   if (source.profile.directory === destination.directory) throw new Error("Choose another profile");
   await runChromeScript(
     `${selectProfileScript(destination, browser, profiles)}

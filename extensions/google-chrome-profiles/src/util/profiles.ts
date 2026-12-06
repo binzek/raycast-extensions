@@ -1,7 +1,7 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { readFile } from "fs/promises";
-import { homedir } from "os";
 import { join } from "path";
+import { browserDataDirectory } from "./platform";
 import { BrowserConfig, GoogleChromeLocalState, GoogleChromeInfoCache, Profile } from "./types";
 
 export function extractProfiles(infoCache: GoogleChromeInfoCache): Profile[] {
@@ -48,7 +48,7 @@ export function maskProfileEmail(email: string | undefined): string | undefined 
 }
 
 export const readChromeLocalState = async (browser: BrowserConfig) => {
-  const path = join(homedir(), browser.dataPath, "Local State");
+  const path = join(browserDataDirectory(browser), "Local State");
   const text = await readFile(path, "utf8");
   return { path, text, state: JSON.parse(text) as GoogleChromeLocalState };
 };

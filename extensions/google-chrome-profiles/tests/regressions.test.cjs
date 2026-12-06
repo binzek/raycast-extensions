@@ -12,7 +12,7 @@ const localState = {
   profile: { info_cache: { "Profile 1": { name: "Work", gaia_given_name: "Alex" }, Default: { name: "Personal" } } },
 };
 
-function setup({ output = "", error, spawnError, prefs = {} } = {}) {
+function setup({ output = "", error, spawnError, prefs = {}, platform = "darwin" } = {}) {
   const events = [];
   const commands = [];
   const storage = new Map();
@@ -27,6 +27,8 @@ function setup({ output = "", error, spawnError, prefs = {} } = {}) {
       },
     },
     "fs/promises": { readFile: async () => JSON.stringify(localState) },
+    // Run the macOS code paths on any OS, unless a test asks for another platform.
+    os: { ...require("node:os"), platform: () => platform },
     child_process: {
       execFile: () => assert.fail("Unexpected execFile call"),
       spawn: (file, args, options) => {
@@ -53,6 +55,7 @@ function setup({ output = "", error, spawnError, prefs = {} } = {}) {
   return {
     chrome: loadModule("src/util/chrome.ts", mocks),
     profiles: loadModule("src/util/profiles.ts", mocks),
+    windows: loadModule("src/util/chrome-windows.ts", mocks),
     loadMoveTool: () => loadModule("src/tools/move-current-tab.ts", mocks).default,
     events,
     commands,
@@ -303,4 +306,58 @@ test("Brave and Brave Origin are selectable browsers", () => {
 
   assert.equal(load({ browser: "brave" }).getSelectedBrowser().appName, "Brave Browser");
   assert.equal(load({ browser: "nonsense" }).getSelectedBrowser().appName, "Google Chrome");
+});
+
+const userData = String.raw`C:\Users\alex\AppData\Local\Google\Chrome\User Data`;
+
+test("Windows window IDs follow Chromium's per-profile AppUserModelID", () => {
+  const { windows } = setup({ platform: "win32" });
+  const profiles = [
+    { directory: "Default", name: "Personal" },
+    { directory: "Profile 1", name: "Work" },
+    { directory: "Profile 12", name: "Side" },
+  ];
+  const owner = (appId) => windows.profileForWindowId(appId, userData, profiles)?.directory;
+  assert.equal(owner("Chrome"), "Default");
+  assert.equal(owner(""), "Default");
+  assert.equal(owner("Chrome.UserData.Profile1"), "Profile 1");
+  assert.equal(owner("chrome.userdata.profile12"), "Profile 12");
+  assert.equal(owner("Chrome.UserData.Profile3"), undefined);
+});
+
+test("Windows launches pass the profile and keep URLs out of Chrome's switches", () => {
+  const { windows } = setup({ platform: "win32" });
+  assert.deepEqual(windows.launchArgumentsWindows(profile, { action: "openUrl", url: "--disable-web-security" }), [
+    "--profile-directory=Profile 1",
+    "--",
+    "--disable-web-security",
+  ]);
+  assert.deepEqual(windows.launchArgumentsWindows(profile, { action: "newWindow" }), [
+    "--profile-directory=Profile 1",
+    "--new-window",
+  ]);
+  assert.deepEqual(windows.launchArgumentsWindows(profile, { action: "focus" }), ["--profile-directory=Profile 1"]);
+});
+
+test("Moving tabs is refused on Windows without starting a process", async () => {
+  const { chrome, commands } = setup({ platform: "win32" });
+  await assert.rejects(chrome.readCurrentTab(browser, [profile, other]), /isn't available on Windows/);
+  await assert.rejects(
+    chrome.moveCurrentTab({ windowId: 1, tabId: 1, url: "https://example.com", profile }, other, browser, [
+      profile,
+      other,
+    ]),
+    /isn't available on Windows/,
+  );
+  assert.equal(commands.length, 0);
+});
+
+test("Every browser but Brave Origin has a Windows location", () => {
+  const { BROWSERS } = loadModule("src/util/types.ts", { "@raycast/api": {} });
+  assert.deepEqual(
+    Object.entries(BROWSERS)
+      .filter(([, config]) => config.windows)
+      .map(([key]) => key),
+    ["chrome", "chrome-canary", "brave"],
+  );
 });

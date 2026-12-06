@@ -1,6 +1,5 @@
 import { URL } from "url";
 import { lstat, rename, rm, writeFile } from "fs/promises";
-import { homedir } from "os";
 import { dirname, join, resolve } from "path";
 import { execFile } from "child_process";
 import { promisify } from "util";
@@ -8,6 +7,8 @@ import { randomUUID } from "crypto";
 import { BrowserConfig, Profile } from "./types";
 
 import { readChromeLocalState } from "./profiles";
+import { browserDataDirectory, isWindows } from "./platform";
+import { isBrowserRunning } from "./chrome-windows";
 
 const execFileAsync = promisify(execFile);
 
@@ -35,7 +36,11 @@ const writeFileAtomically = async (path: string, text: string) => {
 };
 
 export const deleteChromeProfile = async (profile: Profile, browser: BrowserConfig) => {
-  const dataDirectory = resolve(homedir(), browser.dataPath);
+  const dataDirectory = resolve(browserDataDirectory(browser));
+  // Windows has no lsof; any running browser process may hold the profile's files open.
+  if (isWindows() && (await isBrowserRunning(browser))) {
+    throw new Error(`Quit ${browser.appName} before deleting a profile`);
+  }
   const profilePath = resolve(dataDirectory, profile.directory);
   if (dirname(profilePath) !== dataDirectory) throw new Error("Invalid Chrome profile directory");
 
@@ -56,13 +61,14 @@ export const deleteChromeProfile = async (profile: Profile, browser: BrowserConf
 
   let deletedProfilePath: string | undefined;
   if (profileStats) {
-    if (await isProfileOpen(profilePath)) throw new Error(`Close the ${profile.name} profile before deleting it`);
+    if (!isWindows() && (await isProfileOpen(profilePath)))
+      throw new Error(`Close the ${profile.name} profile before deleting it`);
     deletedProfilePath = join(dataDirectory, `.raycast-delete-${randomUUID()}`);
     await rename(profilePath, deletedProfilePath);
   }
 
   try {
-    if (deletedProfilePath && (await isProfileOpen(deletedProfilePath))) {
+    if (deletedProfilePath && !isWindows() && (await isProfileOpen(deletedProfilePath))) {
       throw new Error(`Close the ${profile.name} profile before deleting it`);
     }
     delete infoCache[profile.directory];

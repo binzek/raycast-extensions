@@ -120,6 +120,17 @@ export interface BrowserConfig {
    * the browser come to the front and the command return immediately.
    */
   readonly appPath: string;
+  /** Where the browser lives on Windows. Absent when it has no Windows version. */
+  readonly windows?: WindowsBrowserConfig;
+}
+
+export interface WindowsBrowserConfig {
+  /** User data directory, relative to `%LOCALAPPDATA%`. */
+  readonly dataPath: string;
+  /** The executable's name under the registry's `App Paths`, where installers record its location. */
+  readonly executable: string;
+  /** Install locations to try when `App Paths` has no entry; `%VAR%` is expanded. */
+  readonly installPaths: readonly string[];
 }
 
 export const BROWSERS: Record<string, BrowserConfig> = {
@@ -127,16 +138,40 @@ export const BROWSERS: Record<string, BrowserConfig> = {
     appName: "Google Chrome",
     dataPath: "Library/Application Support/Google/Chrome",
     appPath: "/Applications/Google Chrome.app",
+    windows: {
+      dataPath: "Google\\Chrome\\User Data",
+      executable: "chrome.exe",
+      installPaths: [
+        "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+        "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
+        "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe",
+      ],
+    },
   },
   "chrome-canary": {
     appName: "Google Chrome Canary",
     dataPath: "Library/Application Support/Google/Chrome Canary",
     appPath: "/Applications/Google Chrome Canary.app",
+    windows: {
+      dataPath: "Google\\Chrome SxS\\User Data",
+      // Canary's executable is also chrome.exe, so App Paths would find stable Chrome.
+      executable: "",
+      installPaths: ["%LOCALAPPDATA%\\Google\\Chrome SxS\\Application\\chrome.exe"],
+    },
   },
   brave: {
     appName: "Brave Browser",
     dataPath: "Library/Application Support/BraveSoftware/Brave-Browser",
     appPath: "/Applications/Brave Browser.app",
+    windows: {
+      dataPath: "BraveSoftware\\Brave-Browser\\User Data",
+      executable: "brave.exe",
+      installPaths: [
+        "%ProgramFiles%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+        "%ProgramFiles(x86)%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+      ],
+    },
   },
   // Standalone Brave Origin (com.brave.Browser.origin), not the Origin
   // upgrade applied to a regular Brave install, which keeps Brave's paths.

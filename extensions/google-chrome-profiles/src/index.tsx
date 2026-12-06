@@ -15,7 +15,6 @@ import {
 } from "@raycast/api";
 import { ReactNode, useEffect, useState } from "react";
 import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   BrowserConfig,
@@ -46,6 +45,7 @@ import {
   saveHiddenDirectories,
 } from "./util/profiles";
 import { getFavicon } from "@raycast/utils";
+import { browserDataDirectory } from "./util/platform";
 
 const ProfileItem = (props: {
   index: number;
@@ -60,7 +60,10 @@ const ProfileItem = (props: {
   // Enter runs the first action, ⌘↵ the second.
   const { directSwitch, maskProfileEmails } = getPreferenceValues<ExtensionPreferences>();
   const email = profile.ga?.email;
-  const secondary: Keyboard.Shortcut = { modifiers: ["cmd"], key: "return" };
+  const secondary: Keyboard.Shortcut = {
+    macOS: { modifiers: ["cmd"], key: "return" },
+    Windows: { modifiers: ["ctrl"], key: "return" },
+  };
 
   const showBookmarks = (
     <Action.Push
@@ -103,7 +106,10 @@ const ProfileItem = (props: {
           <Action
             title="New Window"
             icon={Icon.AppWindow}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "return" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "return" },
+            }}
             onAction={async () => {
               await openGoogleChrome(
                 profile,
@@ -119,13 +125,16 @@ const ProfileItem = (props: {
             title="Delete Profile"
             icon={Icon.Trash}
             style={Action.Style.Destructive}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "backspace" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "backspace" },
+            }}
             onAction={() => props.onDelete(profile)}
           />
           <Action
             title={props.hidden ? "Unhide Profile" : "Hide Profile"}
             icon={props.hidden ? Icon.Eye : Icon.EyeDisabled}
-            shortcut={{ modifiers: ["cmd"], key: "h" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "h" }, Windows: { modifiers: ["ctrl"], key: "h" } }}
             onAction={() => props.onToggleHidden(profile)}
           />
           {props.showHiddenAction}
@@ -192,7 +201,10 @@ export default function Command() {
       <Action
         title={showHidden ? "Hide Hidden Profiles" : "Show Hidden Profiles"}
         icon={showHidden ? Icon.EyeDisabled : Icon.Eye}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "h" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "h" },
+        }}
         onAction={() => setShowHidden(!showHidden)}
       />
     ) : undefined;
@@ -297,7 +309,7 @@ function ListBookmarks(props: { profile: Profile; browser: BrowserConfig }) {
 
   useEffect(() => {
     async function listBookmarks() {
-      const profilePath = join(homedir(), props.browser.dataPath, props.profile.directory);
+      const profilePath = join(browserDataDirectory(props.browser), props.profile.directory);
       const files = await Promise.all(
         BOOKMARK_FILES.map((name) =>
           readFile(join(profilePath, name), "utf-8")
